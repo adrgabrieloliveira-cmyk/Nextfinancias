@@ -1,0 +1,289 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Finanças Simples</title>
+    <style>
+        body { font-family: Arial, sans-serif; margin: 20px; background: #f4f4f4; }
+        .container { max-width: 600px; margin: auto; background: white; padding: 20px; border-radius: 8px; box-shadow: 0 0 10px rgba(0,0,0,0.1); }
+        .tabs { display: flex; margin-bottom: 20px; }
+        .tab-button { flex: 1; padding: 10px; background: #ddd; border: none; cursor: pointer; }
+        .tab-button.active { background: #4CAF50; color: white; }
+        .tab-content { display: none; }
+        .tab-content.active { display: block; }
+        input, select, button { margin: 5px; padding: 10px; width: 100%; box-sizing: border-box; }
+        button { background: #4CAF50; color: white; border: none; cursor: pointer; }
+        button:hover { background: #45a049; }
+        ul { list-style: none; padding: 0; }
+        li { padding: 10px; border-bottom: 1px solid #ddd; }
+        .resumo { background: #e8f5e8; padding: 10px; margin: 10px 0; }
+        .comparacao { background: #fff3cd; padding: 10px; margin: 10px 0; }
+        .entradas, .saidas { margin: 10px 0; }
+        .relatorio { background: #f0f8ff; padding: 10px; margin: 10px 0; }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>Finanças Simples</h1>
+        
+        <!-- Resumo Geral (sempre visível) -->
+        <div class="resumo">
+            <h3>Resumo Geral</h3>
+            <p id="saldo">Saldo Disponível: R$0</p>
+            <p id="gastosMensais">Gastos no Mês Atual: R$0</p>
+        </div>
+        
+        <!-- Abas -->
+        <div class="tabs">
+            <button class="tab-button active" onclick="mostrarAba('lancamentos')">Lançamentos</button>
+            <button class="tab-button" onclick="mostrarAba('metas')">Metas</button>
+            <button class="tab-button" onclick="mostrarAba('relatorios')">Relatórios</button>
+        </div>
+        
+        <!-- Conteúdo das Abas -->
+        <div id="lancamentos" class="tab-content active">
+            <h2>Lançamentos</h2>
+            <select id="tipo">
+                <option value="">Selecione Tipo</option>
+                <option value="Entrada">Entrada (Receita)</option>
+                <option value="Saída">Saída (Despesa)</option>
+            </select>
+            <input type="number" id="valor" placeholder="Valor (ex.: 100.50)">
+            <input type="text" id="categoria" placeholder="Categoria (personalize, ex.: Alimentação)">
+            <select id="pagamento">
+                <option value="">Selecione Forma de Pagamento</option>
+                <option value="Dinheiro">Dinheiro</option>
+                <option value="Cartão de Crédito">Cartão de Crédito</option>
+                <option value="Cartão de Débito">Cartão de Débito</option>
+                <option value="Pix">Pix</option>
+                <option value="Outro">Outro</option>
+            </select>
+            <input type="date" id="data">
+            <button onclick="adicionarLancamento()">Adicionar Lançamento</button>
+            
+            <div class="entradas">
+                <h3>Entradas</h3>
+                <ul id="listaEntradas"></ul>
+            </div>
+            
+            <div class="saidas">
+                <h3>Saídas</h3>
+                <ul id="listaSaidas"></ul>
+            </div>
+        </div>
+        
+        <div id="metas" class="tab-content">
+            <h2>Metas</h2>
+            <input type="text" id="metaNome" placeholder="Nome da Meta (ex.: Poupar)">
+            <input type="number" id="metaValor" placeholder="Valor Alvo (ex.: 500)">
+            <button onclick="adicionarMeta()">Criar Meta</button>
+            <div id="metasList"></div>
+        </div>
+        
+        <div id="relatorios" class="tab-content">
+            <h2>Relatórios</h2>
+            <div class="relatorio">
+                <h3>Saldos por Forma de Pagamento</h3>
+                <p>Valores disponíveis em cada forma (entradas menos saídas):</p>
+                <div id="saldosPorPagamento"></div>
+            </div>
+            <div class="relatorio">
+                <h3>Gastos no Mês Atual por Forma de Pagamento</h3>
+                <p>Gastos (saídas) no mês atual, separados por forma:</p>
+                <div id="gastosPorPagamento"></div>
+            </div>
+            <div class="comparacao">
+                <h3>Comparações por Mês</h3>
+                <div id="comparacoes"></div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // Carregar dados do localStorage
+        let lancamentos = JSON.parse(localStorage.getItem('lancamentos')) || [];
+        let metas = JSON.parse(localStorage.getItem('metas')) || [];
+        
+        function mostrarAba(aba) {
+            // Esconder todas as abas
+            document.querySelectorAll('.tab-content').forEach(div => div.classList.remove('active'));
+            document.querySelectorAll('.tab-button').forEach(btn => btn.classList.remove('active'));
+            
+            // Mostrar aba selecionada
+            document.getElementById(aba).classList.add('active');
+            event.target.classList.add('active');
+        }
+        
+        function atualizarUI() {
+            // Separar entradas e saídas
+            const listaEntradas = document.getElementById('listaEntradas');
+            const listaSaidas = document.getElementById('listaSaidas');
+            listaEntradas.innerHTML = '';
+            listaSaidas.innerHTML = '';
+            
+            lancamentos.forEach((l, i) => {
+                const item = `<li>${l.data} - ${l.categoria} (${l.pagamento}): R$${l.valor} <button onclick="removerLancamento(${i})">Remover</button></li>`;
+                if (l.tipo === 'Entrada') {
+                    listaEntradas.innerHTML += item;
+                } else if (l.tipo === 'Saída') {
+                    listaSaidas.innerHTML += item;
+                }
+            });
+            
+            // Atualizar metas
+            const metasDiv = document.getElementById('metasList');
+            metasDiv.innerHTML = '';
+            metas.forEach((m, i) => {
+                const progresso = calcularProgresso(m);
+                metasDiv.innerHTML += `<div class="meta">${m.nome}: R$${m.valor} (Progresso: R$${progresso}) <button onclick="removerMeta(${i})">Remover</button></div>`;
+            });
+            
+            // Calcular e atualizar resumos
+            calcularResumos();
+        }
+        
+        function adicionarLancamento() {
+            const tipo = document.getElementById('tipo').value;
+            const valor = parseFloat(document.getElementById('valor').value);
+            const categoria = document.getElementById('categoria').value;
+            const pagamento = document.getElementById('pagamento').value;
+            const data = document.getElementById('data').value;
+            if (tipo && valor && categoria && pagamento && data) {
+                lancamentos.push({ tipo, valor, categoria, pagamento, data });
+                localStorage.setItem('lancamentos', JSON.stringify(lancamentos));
+                atualizarUI();
+                document.getElementById('tipo').value = '';
+                document.getElementById('valor').value = '';
+                document.getElementById('categoria').value = '';
+                document.getElementById('pagamento').value = '';
+            }
+        }
+        
+        function adicionarMeta() {
+            const nome = document.getElementById('metaNome').value;
+            const valor = parseFloat(document.getElementById('metaValor').value);
+            if (nome && valor) {
+                metas.push({ nome, valor });
+                localStorage.setItem('metas', JSON.stringify(metas));
+                atualizarUI();
+                document.getElementById('metaNome').value = '';
+                document.getElementById('metaValor').value = '';
+            }
+        }
+        
+        function calcularProgresso(meta) {
+            let total = 0;
+            lancamentos.forEach(l => {
+                if (l.tipo === 'Entrada') total += l.valor;
+            });
+            return Math.min(total, meta.valor);
+        }
+        
+        function calcularResumos() {
+            const hoje = new Date();
+            const mesAtual = hoje.getMonth();
+            const anoAtual = hoje.getFullYear();
+            
+            let saldo = 0;
+            let gastosMensais = 0;
+            let saldosPorPagamento = {};
+            let gastosPorPagamento = {};
+            let totaisPorMes = {};
+            
+            lancamentos.forEach(l => {
+                const dataLanc = new Date(l.data);
+                const mes = dataLanc.getMonth();
+                const ano = dataLanc.getFullYear();
+                const chaveMes = `${ano}-${mes}`;
+                
+                // Inicializar saldos se não existir
+                if (!saldosPorPagamento[l.pagamento]) saldosPorPagamento[l.pagamento] = 0;
+                
+                // Saldo total geral
+                if (l.tipo === 'Entrada') {
+                    saldo += l.valor;
+                    saldosPorPagamento[l.pagamento] += l.valor;
+                } else if (l.tipo === 'Saída') {
+                    saldo -= l.valor;
+                    saldosPorPagamento[l.pagamento] -= l.valor;
+                }
+                
+                // Gastos mensais (saídas no mês atual)
+                if (l.tipo === 'Saída' && mes === mesAtual && ano === anoAtual) {
+                    gastosMensais += l.valor;
+                    
+                    // Gastos por forma de pagamento
+                    if (!gastosPorPagamento[l.pagamento]) gastosPorPagamento[l.pagamento] = 0;
+                    gastosPorPagamento[l.pagamento] += l.valor;
+                }
+                
+                // Soma por mês (para comparações)
+                if (!totaisPorMes[chaveMes]) totaisPorMes[chaveMes] = 0;
+                totaisPorMes[chaveMes] += l.tipo === 'Saída' ? l.valor : 0;
+            });
+            
+            // Atualizar resumos
+            document.getElementById('saldo').textContent = `Saldo Disponível: R$${saldo.toFixed(2)}`;
+            document.getElementById('gastosMensais').textContent = `Gastos no Mês Atual: R$${gastosMensais.toFixed(2)}`;
+            
+            // Saldos por pagamento
+            const saldosDiv = document.getElementById('saldosPorPagamento');
+            saldosDiv.innerHTML = '';
+            for (const [pagamento, total] of Object.entries(saldosPorPagamento)) {
+                saldosDiv.innerHTML += `<p>${pagamento}: R$${total.toFixed(2)}</p>`;
+            }
+            if (Object.keys(saldosPorPagamento).length === 0) {
+                saldosDiv.innerHTML = '<p>Nenhum saldo registrado.</p>';
+            }
+            
+            // Gastos por pagamento
+            const gastosDiv = document.getElementById('gastosPorPagamento');
+            gastosDiv.innerHTML = '';
+            for (const [pagamento, total] of Object.entries(gastosPorPagamento)) {
+                gastosDiv.innerHTML += `<p>${pagamento}: R$${total.toFixed(2)}</p>`;
+            }
+            if (Object.keys(gastosPorPagamento).length === 0) {
+                gastosDiv.innerHTML = '<p>Nenhum gasto registrado no mês atual.</p>';
+            }
+            
+            // Comparações
+            const comparacoesDiv = document.getElementById('comparacoes');
+            comparacoesDiv.innerHTML = '';
+            const mesesOrdenados = Object.keys(totaisPorMes).sort();
+            for (let i = 0; i < mesesOrdenados.length; i++) {
+                const mes = mesesOrdenados[i];
+                const total = totaisPorMes[mes];
+                const [ano, mesNum] = mes.split('-');
+                const nomeMes = new Date(ano, mesNum).toLocaleString('pt-BR', { month: 'long', year: 'numeric' });
+                
+                let comparacao = '';
+                if (i > 0) {
+                    const anterior = totaisPorMes[mesesOrdenados[i-1]];
+                    if (anterior > 0) {
+                        const diff = ((total - anterior) / anterior * 100).toFixed(2);
+                        comparacao = ` (${diff > 0 ? '+' : ''}${diff}% vs. mês anterior)`;
+                    }
+                }
+                
+                comparacoesDiv.innerHTML += `<p>${nomeMes}: R$${total.toFixed(2)}${comparacao}</p>`;
+            }
+        }
+        
+        function removerLancamento(index) {
+            lancamentos.splice(index, 1);
+            localStorage.setItem('lancamentos', JSON.stringify(lancamentos));
+            atualizarUI();
+        }
+        
+        function removerMeta(index) {
+            metas.splice(index, 1);
+            localStorage.setItem('metas', JSON.stringify(metas));
+            atualizarUI();
+        }
+        
+        // Inicializar
+        atualizarUI();
+    </script>
+</body>
+</html>
